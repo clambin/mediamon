@@ -1,0 +1,52 @@
+Desc{fqName: "mediamon_http_request_duration_seconds", help: "duration of http requests", unit: "", constLabels: {application="connectivity"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_request_duration_seconds", help: "duration of http requests", unit: "", constLabels: {application="plex"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_request_duration_seconds", help: "duration of http requests", unit: "", constLabels: {application="prowlarr"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_request_duration_seconds", help: "duration of http requests", unit: "", constLabels: {application="radarr"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_request_duration_seconds", help: "duration of http requests", unit: "", constLabels: {application="sonarr"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_request_duration_seconds", help: "duration of http requests", unit: "", constLabels: {application="transmission"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_requests_total", help: "total number of http requests", unit: "", constLabels: {application="connectivity"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_requests_total", help: "total number of http requests", unit: "", constLabels: {application="plex"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_requests_total", help: "total number of http requests", unit: "", constLabels: {application="prowlarr"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_requests_total", help: "total number of http requests", unit: "", constLabels: {application="radarr"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_requests_total", help: "total number of http requests", unit: "", constLabels: {application="sonarr"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_http_requests_total", help: "total number of http requests", unit: "", constLabels: {application="transmission"}, variableLabels: {method,code}}
+Desc{fqName: "mediamon_plex_episode_count", help: "Total number of episodes in Plex library", unit: "", constLabels: {}, variableLabels: {url,library}}
+Desc{fqName: "mediamon_plex_library_bytes", help: "Library size in bytes", unit: "", constLabels: {}, variableLabels: {url,library}}
+Desc{fqName: "mediamon_plex_movie_count", help: "Total number of movies in Plex library", unit: "", constLabels: {}, variableLabels: {url,library}}
+Desc{fqName: "mediamon_plex_session_bandwidth", help: "Active Plex session Bandwidth usage (in kbps)", unit: "", constLabels: {}, variableLabels: {url,user,player,title,mode,location,address,lon,lat,videoCodec,audioCodec}}
+Desc{fqName: "mediamon_plex_session_count", help: "Active Plex session progress", unit: "", constLabels: {}, variableLabels: {url,user,player,title,mode,location,address,lon,lat,videoCodec,audioCodec}}
+Desc{fqName: "mediamon_plex_show_count", help: "Total number of shows in Plex library", unit: "", constLabels: {}, variableLabels: {url,library}}
+Desc{fqName: "mediamon_plex_transcoder_count", help: "Video transcode session", unit: "", constLabels: {}, variableLabels: {url,state}}
+Desc{fqName: "mediamon_plex_transcoder_speed", help: "Speed of active transcoder", unit: "", constLabels: {}, variableLabels: {url}}
+Desc{fqName: "mediamon_plex_version", help: "version info", unit: "", constLabels: {}, variableLabels: {version,url}}
+Desc{fqName: "mediamon_prowlarr_indexer_failed_grab_total", help: "Total number of failed grabs from this indexer", unit: "", constLabels: {application="prowlarr",url="http://prowlarr"}, variableLabels: {indexer}}
+Desc{fqName: "mediamon_prowlarr_indexer_failed_query_total", help: "Total number of failed queries to this indexer", unit: "", constLabels: {application="prowlarr",url="http://prowlarr"}, variableLabels: {indexer}}
+Desc{fqName: "mediamon_prowlarr_indexer_grab_total", help: "Total number of grabs from this indexer", unit: "", constLabels: {application="prowlarr",url="http://prowlarr"}, variableLabels: {indexer}}
+Desc{fqName: "mediamon_prowlarr_indexer_query_total", help: "Total number of queries to this indexer", unit: "", constLabels: {application="prowlarr",url="http://prowlarr"}, variableLabels: {indexer}}
+Desc{fqName: "mediamon_prowlarr_indexer_response_time", help: "Average response time in seconds", unit: "", constLabels: {application="prowlarr",url="http://prowlarr"}, variableLabels: {indexer}}
+Desc{fqName: "mediamon_prowlarr_user_agent_grab_total", help: "Total number of grabs by user agent", unit: "", constLabels: {application="prowlarr",url="http://prowlarr"}, variableLabels: {user_agent}}
+Desc{fqName: "mediamon_prowlarr_user_agent_query_total", help: "Total number of queries by user agent", unit: "", constLabels: {application="prowlarr",url="http://prowlarr"}, variableLabels: {user_agent}}
+Desc{fqName: "mediamon_transmission_active_torrent_count", help: "Number of active torrents", unit: "", constLabels: {}, variableLabels: {url}}
+Desc{fqName: "mediamon_transmission_download_speed", help: "Transmission download speed in bytes / sec", unit: "", constLabels: {}, variableLabels: {url}}
+Desc{fqName: "mediamon_transmission_paused_torrent_count", help: "Number of paused torrents", unit: "", constLabels: {}, variableLabels: {url}}
+Desc{fqName: "mediamon_transmission_upload_speed", help: "Transmission upload speed in bytes / sec", unit: "", constLabels: {}, variableLabels: {url}}
+Desc{fqName: "mediamon_transmission_version", help: "version info", unit: "", constLabels: {}, variableLabels: {version,url}}
+Desc{fqName: "mediamon_xxxarr_calendar", help: "Upcoming episodes / movies", unit: "", constLabels: {application="radarr",url="http://radarr"}, variableLabels: {title}}
+Desc{fqName: "mediamon_xxxarr_calendar", help: "Upcoming episodes / movies", unit: "", constLabels: {application="sonarr",url="http://sonarr"}, variableLabels: {title}}
+Desc{fqName: "mediamon_xxxarr_health", help: "Server health", unit: "", constLabels: {application="radarr",url="http://radarr"}, variableLabels: {type}}
+Desc{fqName: "mediamon_xxxarr_health", help: "Server health", unit: "", constLabels: {application="sonarr",url="http://sonarr"}, variableLabels: {type}}
+Desc{fqName: "mediamon_xxxarr_monitored_count", help: "Number of Monitored series / movies", unit: "", constLabels: {application="radarr",url="http://radarr"}, variableLabels: {}}
+Desc{fqName: "mediamon_xxxarr_monitored_count", help: "Number of Monitored series / movies", unit: "", constLabels: {application="sonarr",url="http://sonarr"}, variableLabels: {}}
+Desc{fqName: "mediamon_xxxarr_queued_count", help: "Episodes / movies being downloaded", unit: "", constLabels: {application="radarr",url="http://radarr"}, variableLabels: {}}
+Desc{fqName: "mediamon_xxxarr_queued_count", help: "Episodes / movies being downloaded", unit: "", constLabels: {application="sonarr",url="http://sonarr"}, variableLabels: {}}
+Desc{fqName: "mediamon_xxxarr_queued_downloaded_bytes", help: "Downloaded size of episode / movie being downloaded in bytes", unit: "", constLabels: {application="radarr",url="http://radarr"}, variableLabels: {title}}
+Desc{fqName: "mediamon_xxxarr_queued_downloaded_bytes", help: "Downloaded size of episode / movie being downloaded in bytes", unit: "", constLabels: {application="sonarr",url="http://sonarr"}, variableLabels: {title}}
+Desc{fqName: "mediamon_xxxarr_queued_total_bytes", help: "Size of episode / movie being downloaded in bytes", unit: "", constLabels: {application="radarr",url="http://radarr"}, variableLabels: {title}}
+Desc{fqName: "mediamon_xxxarr_queued_total_bytes", help: "Size of episode / movie being downloaded in bytes", unit: "", constLabels: {application="sonarr",url="http://sonarr"}, variableLabels: {title}}
+Desc{fqName: "mediamon_xxxarr_unmonitored_count", help: "Number of Unmonitored series / movies", unit: "", constLabels: {application="radarr",url="http://radarr"}, variableLabels: {}}
+Desc{fqName: "mediamon_xxxarr_unmonitored_count", help: "Number of Unmonitored series / movies", unit: "", constLabels: {application="sonarr",url="http://sonarr"}, variableLabels: {}}
+Desc{fqName: "mediamon_xxxarr_version", help: "Version info", unit: "", constLabels: {application="radarr",url="http://radarr"}, variableLabels: {version}}
+Desc{fqName: "mediamon_xxxarr_version", help: "Version info", unit: "", constLabels: {application="sonarr",url="http://sonarr"}, variableLabels: {version}}
+Desc{fqName: "openvpn_client_status", help: "OpenVPN client status", unit: "", constLabels: {}, variableLabels: {}}
+Desc{fqName: "openvpn_client_tcp_udp_read_bytes_total", help: "OpenVPN client bytes read", unit: "", constLabels: {}, variableLabels: {}}
+Desc{fqName: "openvpn_client_tcp_udp_write_bytes_total", help: "OpenVPN client bytes written", unit: "", constLabels: {}, variableLabels: {}}
