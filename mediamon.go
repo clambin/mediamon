@@ -17,7 +17,7 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	var cli cmd.CLI
+	cli := cmd.CLI{Version: version}
 	kctx := kong.Parse(&cli,
 		kong.Name("mediamon"),
 		kong.Configuration(cmd.EnvFirst(cmd.Dotted(kongyaml.Loader))),

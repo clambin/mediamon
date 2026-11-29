@@ -154,10 +154,18 @@ metrics:
   addr: ":1234"
 transmission:
   url: http://transmission:9091
+sonarr:
+  apikey: sonarr-key
+radarr:
+  apikey: radarr-key
+prowlarr:
+  apikey: prowlarr-key
 plex:
   url: http://plex:32400
   jwt:
-    enabled: true
+    enable: true
+    path: storage.enc
+    passphrase: test-passphrase
 openvpn:
   connectivity:
     interval: 1m
@@ -175,7 +183,22 @@ openvpn:
 	assert.Equal(t, ":1234", cli.Configuration.Metrics.Addr)
 	assert.Equal(t, "/metrics", cli.Configuration.Metrics.Path)
 	assert.Equal(t, "http://transmission:9091", cli.Configuration.Transmission.URL)
+	assert.Equal(t, "sonarr-key", cli.Configuration.Sonarr.APIKey)
+	assert.Equal(t, "radarr-key", cli.Configuration.Radarr.APIKey)
+	assert.Equal(t, "prowlarr-key", cli.Configuration.Prowlarr.APIKey)
 	assert.Equal(t, "http://plex:32400", cli.Configuration.Plex.URL)
 	assert.True(t, cli.Configuration.Plex.JWT.Enabled)
+	assert.Equal(t, "storage.enc", cli.Configuration.Plex.JWT.Path)
+	assert.Equal(t, "test-passphrase", cli.Configuration.Plex.JWT.Passphrase)
 	assert.Equal(t, time.Minute, cli.Configuration.OpenVPN.Connectivity.Interval)
+}
+
+func TestCLI_PlexJWTEnv(t *testing.T) {
+	t.Setenv("MEDIAMON_PLEX.JWT.ENABLE", "true")
+	var cli CLI
+	parser, err := kong.New(&cli, kong.Configuration(EnvFirst(Dotted(kongyaml.Loader))))
+	require.NoError(t, err)
+	_, err = parser.Parse([]string{"--config=" + writeConfig(t, "plex: {jwt: {enable: false}}")})
+	require.NoError(t, err)
+	assert.True(t, cli.Configuration.Plex.JWT.Enabled)
 }

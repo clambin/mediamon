@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
+	"github.com/alecthomas/kong"
 	"github.com/clambin/mediamon/v2/internal/collectors/bandwidth"
 	"github.com/clambin/mediamon/v2/internal/collectors/connectivity"
 	"github.com/clambin/mediamon/v2/internal/collectors/plex"
@@ -44,19 +46,19 @@ type TransmissionConfiguration struct {
 
 type SonarrConfiguration struct {
 	URL     string        `env:"URL" help:"Sonarr server URL"`
-	APIKey  string        `env:"APIKEY" help:"Sonarr API key"`
+	APIKey  string        `name:"apikey" env:"APIKEY" help:"Sonarr API key"`
 	Timeout time.Duration `env:"TIMEOUT" default:"10s" help:"Sonarr client timeout"`
 }
 
 type RadarrConfiguration struct {
 	URL     string        `env:"URL" help:"Radarr server URL"`
-	APIKey  string        `env:"APIKEY" help:"Radarr API key"`
+	APIKey  string        `name:"apikey" env:"APIKEY" help:"Radarr API key"`
 	Timeout time.Duration `env:"TIMEOUT" default:"10s" help:"Radarr client timeout"`
 }
 
 type ProwlarrConfiguration struct {
 	URL     string        `env:"URL" help:"Prowlarr server URL"`
-	APIKey  string        `env:"APIKEY" help:"Prowlarr API key"`
+	APIKey  string        `name:"apikey" env:"APIKEY" help:"Prowlarr API key"`
 	Timeout time.Duration `env:"TIMEOUT" default:"10s" help:"Prowlarr client timeout"`
 }
 
@@ -71,7 +73,7 @@ type PlexConfiguration struct {
 }
 
 type PlexJWTConfiguration struct {
-	Enabled    bool   `env:"enabled" help:"Enable JWT authentication"`
+	Enabled    bool   `name:"enable" env:"ENABLE" help:"Enable JWT authentication"`
 	Path       string `env:"PATH" help:"Location of Plex token file"`
 	Passphrase string `env:"PASSPHRASE" help:"Passphrase to encrypt Plex token file"`
 }
@@ -91,9 +93,10 @@ type OpenVPNBandwidthConfiguration struct {
 }
 
 type CLI struct {
-	Version       string        `default:"${version}" hidden:"" help:"Application version"`
-	ConfigPath    ConfigFile    `name:"config" short:"c" default:"/etc/mediamon/config.yaml" help:"Path to configuration file"`
-	Configuration Configuration `embed:"" envprefix:"MEDIAMON_"`
+	VersionFlag   kong.VersionFlag `name:"version" short:"v" help:"Print the application version and exit"`
+	Version       string           `kong:"-"`
+	ConfigPath    ConfigFile       `name:"config" short:"c" default:"" help:"Path to configuration file"`
+	Configuration Configuration    `embed:"" envprefix:"MEDIAMON_"`
 
 	Cmd cmd `cmd:"" default:"1" hidden:""`
 }
@@ -108,13 +111,30 @@ func (c *cmd) Run(ctx context.Context, cli *CLI) error {
 		return err
 	}
 
-	http.Handle(cli.Configuration.Metrics.Path, promhttp.Handler())
-	err := http.ListenAndServe(cli.Configuration.Metrics.Addr, nil)
-	if errors.Is(err, http.ErrServerClosed) {
-		err = nil
+	mux := http.NewServeMux()
+	mux.Handle(cli.Configuration.Metrics.Path, promhttp.Handler())
+	server := &http.Server{Addr: cli.Configuration.Metrics.Addr, Handler: mux}
+	served := make(chan error, 1)
+	go func() {
+		err := server.ListenAndServe()
+		if errors.Is(err, http.ErrServerClosed) {
+			err = nil
+		}
+		served <- err
+	}()
 
+	select {
+	case err := <-served:
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		err := server.Shutdown(shutdownCtx)
+		if err != nil {
+			_ = server.Close()
+		}
+		return errors.Join(err, <-served)
 	}
-	return err
 }
 
 func (c *cmd) logger(cfg Configuration) *slog.Logger {
@@ -243,9 +263,9 @@ var constructors = map[string]constructor{
 		}
 		proxy, err := parseProxy(cli.Configuration.OpenVPN.Connectivity.Proxy)
 		if err != nil {
-			return nil, fmt.Errorf("failed to parse proxy URL %q: %w", cli.Configuration.OpenVPN.Connectivity.Proxy, err)
+			return nil, fmt.Errorf("failed to parse proxy URL: %w", err)
 		}
-		httpClient, collectors := instrumentedHttpClient("connectivity", &http.Transport{Proxy: http.ProxyURL(proxy)}, cli.Configuration.OpenVPN.Connectivity.Interval)
+		httpClient, collectors := instrumentedHttpClient("connectivity", &http.Transport{Proxy: http.ProxyURL(proxy)}, 10*time.Second)
 		return append(collectors, connectivity.NewCollector(
 			httpClient,
 			cli.Configuration.OpenVPN.Connectivity.Interval,
@@ -258,6 +278,10 @@ func registerCollectors(ctx context.Context, cli *CLI, r prometheus.Registerer, 
 	for name, c := range constructors {
 		collectors, err := c(ctx, cli, logger)
 		if err != nil {
+			if name == "plex" {
+				logger.Error("failed to initialize collector", "collector", name, "err", err)
+				continue
+			}
 			return err
 		}
 		if collectors != nil {
@@ -271,7 +295,20 @@ func registerCollectors(ctx context.Context, cli *CLI, r prometheus.Registerer, 
 func parseProxy(proxyURL string) (*url.URL, error) {
 	proxy, err := url.Parse(proxyURL)
 	if err != nil {
-		return nil, err
+		// Both url.Error and its underlying error can contain pieces of the URL.
+		var escape url.EscapeError
+		var host url.InvalidHostError
+		var parseErr *url.Error
+		switch {
+		case errors.As(err, &escape):
+			return nil, errors.New("invalid URL escape")
+		case errors.As(err, &host):
+			return nil, errors.New("invalid host")
+		case errors.As(err, &parseErr) && strings.HasPrefix(parseErr.Err.Error(), "invalid port "):
+			return nil, errors.New("invalid port")
+		default:
+			return nil, errors.New("invalid URL syntax")
+		}
 	}
 	if proxy.Scheme == "" || proxy.Host == "" {
 		return nil, fmt.Errorf("missing scheme / host")

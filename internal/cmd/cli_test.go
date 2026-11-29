@@ -1,8 +1,11 @@
 package cmd
 
 import (
+	"bytes"
 	"flag"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -86,5 +89,44 @@ func TestParseProxy(t *testing.T) {
 				assert.Equal(t, tt.expected, output.String())
 			}
 		})
+	}
+}
+
+func TestRegisterCollectors_PlexTokenFailure(t *testing.T) {
+	pms := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	defer pms.Close()
+
+	var logs bytes.Buffer
+	r := prometheus.NewPedanticRegistry()
+	cli := &CLI{Configuration: Configuration{
+		Plex: PlexConfiguration{URL: pms.URL},
+		OpenVPN: OpenVPNConfiguration{Bandwidth: OpenVPNBandwidthConfiguration{
+			Filename: "/data/client.status",
+		}},
+	}}
+	require.NoError(t, registerCollectors(t.Context(), cli, r, slog.New(slog.NewTextHandler(&logs, nil))))
+	assert.Contains(t, logs.String(), "collector=plex")
+	assert.Contains(t, logs.String(), "failed to get Plex token")
+	// A second registration would succeed if startup had skipped bandwidth.
+	var alreadyRegistered prometheus.AlreadyRegisteredError
+	collectors, err := constructors["bandwidth"](t.Context(), cli, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	require.Len(t, collectors, 1)
+	assert.ErrorAs(t, r.Register(collectors[0]), &alreadyRegistered)
+}
+
+func TestProxyErrorOmitsCredentials(t *testing.T) {
+	for _, tt := range []struct{ proxy, diagnostic string }{
+		{"http://username:password@proxy:invalid-secret", "invalid port"},
+		{"//username:password@proxy", "missing scheme / host"},
+		{"http://username:%xy@proxy", "invalid URL escape"},
+	} {
+		cli := &CLI{Configuration: Configuration{OpenVPN: OpenVPNConfiguration{
+			Connectivity: OpenVPNConnectivityConfiguration{Proxy: tt.proxy},
+		}}}
+		err := registerCollectors(t.Context(), cli, prometheus.NewRegistry(), slog.New(slog.DiscardHandler))
+		require.EqualError(t, err, "failed to parse proxy URL: "+tt.diagnostic)
 	}
 }

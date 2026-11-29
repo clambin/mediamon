@@ -6,6 +6,8 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/alecthomas/kong"
@@ -18,16 +20,37 @@ type ConfigFile string
 
 // BeforeResolve loads the configuration file, if it exists, and adds it as a resolver.
 func (c ConfigFile) BeforeResolve(k *kong.Kong, ctx *kong.Context, trace *kong.Path) error {
-	path := kong.ExpandPath(string(ctx.FlagValue(trace.Flag).(ConfigFile)))
-	resolver, err := k.LoadConfig(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+	path := string(ctx.FlagValue(trace.Flag).(ConfigFile))
+	paths := []string{path}
+	if path == "" && !slices.ContainsFunc(ctx.Path, func(p *kong.Path) bool {
+		return p.Flag == trace.Flag
+	}) {
+		paths = defaultConfigPaths()
 	}
-	if err != nil {
-		return fmt.Errorf("configuration file: %w", err)
+
+	for _, path := range paths {
+		if path == "" {
+			continue
+		}
+		resolver, err := k.LoadConfig(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("configuration file: %w", err)
+		}
+		ctx.AddResolver(resolver)
+		break
 	}
-	ctx.AddResolver(resolver)
 	return nil
+}
+
+func defaultConfigPaths() []string {
+	paths := []string{"/etc/mediamon/config.yaml"}
+	if home, err := os.UserHomeDir(); err == nil {
+		paths = append(paths, filepath.Join(home, ".mediamon", "config.yaml"))
+	}
+	return append(paths, "config.yaml")
 }
 
 // EnvFirst wraps a kong configuration loader, so that environment variables take precedence over the configuration file.
