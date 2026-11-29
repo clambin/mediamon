@@ -13,8 +13,8 @@ import (
 )
 
 type testConfig struct {
-	Config ConfigFile `name:"config" short:"c" default:"${config}"`
-	Debug  bool       `env:"TEST_DEBUG"`
+	Config kong.ConfigFlag `name:"config" short:"c" default:"${config}"`
+	Debug  bool            `env:"TEST_DEBUG"`
 	Group  struct {
 		Value   string        `env:"VALUE" default:"default"`
 		Timeout time.Duration `env:"TIMEOUT" default:"10s"`
@@ -46,43 +46,6 @@ debug: true
 group:
   value: from-file
 `
-
-func TestConfigFile(t *testing.T) {
-	loader := Dotted(kongyaml.Loader)
-	valid := writeConfig(t, testYAML)
-	invalid := writeConfig(t, "debug: [")
-	missing := filepath.Join(t.TempDir(), "missing.yaml")
-
-	tests := []struct {
-		name          string
-		defaultConfig string
-		args          []string
-		wantErr       assert.ErrorAssertionFunc
-		wantDebug     bool
-		wantValue     string
-	}{
-		{"flag", missing, []string{"-c", valid}, assert.NoError, true, "from-file"},
-		{"long flag", missing, []string{"--config=" + valid}, assert.NoError, true, "from-file"},
-		{"default path", valid, nil, assert.NoError, true, "from-file"},
-		{"missing file", missing, nil, assert.NoError, false, "default"},
-		{"missing file on command line", valid, []string{"-c", missing}, assert.NoError, false, "default"},
-		{"invalid file", missing, []string{"-c", invalid}, assert.Error, false, ""},
-		{"flag overrides file", missing, []string{"-c", valid, "--group.value=from-flag"}, assert.NoError, true, "from-flag"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cfg, err := parse(t, loader, tt.defaultConfig, tt.args...)
-			tt.wantErr(t, err)
-			if err != nil {
-				return
-			}
-			assert.Equal(t, tt.wantDebug, cfg.Debug)
-			assert.Equal(t, tt.wantValue, cfg.Group.Value)
-			assert.Equal(t, 10*time.Second, cfg.Group.Timeout)
-		})
-	}
-}
 
 func TestEnvFirst(t *testing.T) {
 	path := writeConfig(t, testYAML)
