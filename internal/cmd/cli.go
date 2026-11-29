@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"codeberg.org/clambin/go-common/httputils"
 	"github.com/alecthomas/kong"
 	"github.com/clambin/mediamon/v2/internal/collectors/bandwidth"
 	"github.com/clambin/mediamon/v2/internal/collectors/connectivity"
@@ -97,49 +98,29 @@ type CLI struct {
 	Version       string           `kong:"-"`
 	ConfigPath    ConfigFile       `name:"config" short:"c" default:"" help:"Path to configuration file"`
 	Configuration Configuration    `embed:"" envprefix:"MEDIAMON_"`
-
-	Cmd cmd `cmd:"" default:"1" hidden:""`
 }
 
-type cmd struct{}
+func (c *CLI) Run(ctx context.Context) error {
+	logger := c.logger()
+	logger.Info("Starting mediamon", slog.String("version", c.Version))
 
-func (c *cmd) Run(ctx context.Context, cli *CLI) error {
-	logger := c.logger(cli.Configuration)
-	logger.Info("Starting mediamon", slog.String("version", cli.Version))
-
-	if err := registerCollectors(ctx, cli, prometheus.DefaultRegisterer, logger); err != nil {
+	if err := registerCollectors(ctx, c, prometheus.DefaultRegisterer, logger); err != nil {
 		return err
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle(cli.Configuration.Metrics.Path, promhttp.Handler())
-	server := &http.Server{Addr: cli.Configuration.Metrics.Addr, Handler: mux}
-	served := make(chan error, 1)
-	go func() {
-		err := server.ListenAndServe()
-		if errors.Is(err, http.ErrServerClosed) {
-			err = nil
-		}
-		served <- err
-	}()
-
-	select {
-	case err := <-served:
-		return err
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		err := server.Shutdown(shutdownCtx)
-		if err != nil {
-			_ = server.Close()
-		}
-		return errors.Join(err, <-served)
+	mux.Handle(c.Configuration.Metrics.Path, promhttp.Handler())
+	server := http.Server{Addr: c.Configuration.Metrics.Addr, Handler: mux}
+	err := httputils.RunServer(ctx, &server)
+	if err != nil {
+		logger.Error("Failed to start Prometheus scrape server", "err", err)
 	}
+	return err
 }
 
-func (c *cmd) logger(cfg Configuration) *slog.Logger {
+func (c *CLI) logger() *slog.Logger {
 	var opts *slog.HandlerOptions
-	if cfg.Debug {
+	if c.Configuration.Debug {
 		opts = &slog.HandlerOptions{Level: slog.LevelDebug}
 	}
 	return slog.New(slog.NewTextHandler(os.Stderr, opts))
@@ -181,7 +162,7 @@ var constructors = map[string]constructor{
 			return nil, nil
 		}
 		httpClient, collectors := instrumentedHttpClient("transmission", nil, cli.Configuration.Transmission.Timeout)
-		coll, err := transmission.NewCollector(httpClient, cli.Configuration.Transmission.URL, logger.With(slog.String("collector", "transmission")))
+		coll, err := transmission.NewCollector(httpClient, cli.Configuration.Transmission.URL, logger)
 		if err != nil {
 			return nil, err
 		}
@@ -194,7 +175,7 @@ var constructors = map[string]constructor{
 			return nil, nil
 		}
 		httpClient, collectors := instrumentedHttpClient("sonarr", nil, cli.Configuration.Sonarr.Timeout)
-		coll, err := xxxarr.NewSonarrCollector(cli.Configuration.Sonarr.URL, cli.Configuration.Sonarr.APIKey, httpClient, logger.With(slog.String("collector", "sonarr")))
+		coll, err := xxxarr.NewSonarrCollector(cli.Configuration.Sonarr.URL, cli.Configuration.Sonarr.APIKey, httpClient, logger)
 		if err != nil {
 			return nil, err
 		}
@@ -206,7 +187,7 @@ var constructors = map[string]constructor{
 			return nil, nil
 		}
 		httpClient, collectors := instrumentedHttpClient("radarr", nil, cli.Configuration.Radarr.Timeout)
-		coll, err := xxxarr.NewRadarrCollector(cli.Configuration.Radarr.URL, cli.Configuration.Radarr.APIKey, httpClient, logger.With(slog.String("collector", "radarr")))
+		coll, err := xxxarr.NewRadarrCollector(cli.Configuration.Radarr.URL, cli.Configuration.Radarr.APIKey, httpClient, logger)
 		if err != nil {
 			return nil, err
 		}
@@ -218,7 +199,7 @@ var constructors = map[string]constructor{
 			return nil, nil
 		}
 		httpClient, collectors := instrumentedHttpClient("prowlarr", nil, cli.Configuration.Prowlarr.Timeout)
-		coll, err := prowlarr.New(cli.Configuration.Prowlarr.URL, cli.Configuration.Prowlarr.APIKey, httpClient, logger.With(slog.String("collector", "prowlarr")))
+		coll, err := prowlarr.New(cli.Configuration.Prowlarr.URL, cli.Configuration.Prowlarr.APIKey, httpClient, logger)
 		if err != nil {
 			return nil, err
 		}
@@ -240,7 +221,7 @@ var constructors = map[string]constructor{
 			Version:       cli.Version,
 			UseJWT:        cli.Configuration.Plex.JWT.Enabled,
 		}
-		coll, err := plex.NewCollector(cli.Configuration.Plex.URL, plexConfiguration, httpClient, logger.With(slog.String("collector", "plex")))
+		coll, err := plex.NewCollector(cli.Configuration.Plex.URL, plexConfiguration, httpClient, logger)
 		if err != nil {
 			return nil, err
 		}
@@ -253,7 +234,7 @@ var constructors = map[string]constructor{
 			return nil, nil
 		}
 		return []prometheus.Collector{
-			bandwidth.NewCollector(cli.Configuration.OpenVPN.Bandwidth.Filename, logger.With(slog.String("collector", "bandwidth"))),
+			bandwidth.NewCollector(cli.Configuration.OpenVPN.Bandwidth.Filename, logger),
 		}, nil
 	},
 	// OpenVPN Connectivity
@@ -269,23 +250,21 @@ var constructors = map[string]constructor{
 		return append(collectors, connectivity.NewCollector(
 			httpClient,
 			cli.Configuration.OpenVPN.Connectivity.Interval,
-			logger.With(slog.String("collector", "connectivity")),
+			logger,
 		)), nil
 	},
 }
 
 func registerCollectors(ctx context.Context, cli *CLI, r prometheus.Registerer, logger *slog.Logger) error {
 	for name, c := range constructors {
-		collectors, err := c(ctx, cli, logger)
+		l := logger.With(slog.String("collector", name))
+		collectors, err := c(ctx, cli, l)
 		if err != nil {
-			if name == "plex" {
-				logger.Error("failed to initialize collector", "collector", name, "err", err)
-				continue
-			}
+			l.Error("failed to initialize collector", "err", err)
 			return err
 		}
 		if collectors != nil {
-			logger.Info("added collector", slog.String("name", name))
+			l.Info("added collector")
 			r.MustRegister(collectors...)
 		}
 	}
